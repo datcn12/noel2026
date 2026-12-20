@@ -248,6 +248,10 @@ const ORBIT_R = 22, PHOTO_VIEW_D = 30, PHOTO_STEP = TAU / PHOTO_FILES.length;
 const SPIN = { INTRO: 0.05, TREE: 0.24, EXPLODE: 0.12, PHOTO: 0, HEART: 0 };
 const small = Math.min(innerWidth, innerHeight) < 600;
 const motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.35 : 1;
+// ?debug shows frame rate and hand tracking numbers; ?cpu runs hand tracking without the GPU.
+const params = new URLSearchParams(location.search);
+const DEBUG = params.has('debug'), FORCE_CPU = params.has('cpu');
+const dbg = { frames: 0, detections: 0, inferMs: 0, tripMs: 0, delegate: '-', hands: 0, pose: null };
 
 const $ = (id) => document.getElementById(id);
 const titleEl = $('title'), loveEl = $('love');
@@ -261,7 +265,8 @@ const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
 // ---------- renderer ----------
-const deviceRatio = Math.min(window.devicePixelRatio || 1, 2);
+// Phones get at most 1.5 pixels per CSS pixel: the scene is soft glow, and the GPU also runs hand tracking.
+const deviceRatio = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
 let pixelRatio = deviceRatio;
 const renderer = new THREE.WebGLRenderer({ antialias: deviceRatio < 1.5, powerPreference: 'high-performance' });
 renderer.setPixelRatio(pixelRatio);
@@ -1280,17 +1285,27 @@ function updatePhotos(dt, t) {
 // In Love mode a spark writes the wish above the heart. It runs along the line in loops, like a
 // pen writing cursive, the text appearing behind it, and drops glitter as it goes. After that it
 // comes back over the line every few seconds.
-const WISH_PAD = 40, WISH_PASS = 2.4, WISH_EVERY = 4.5 / motion, WISH_LOOPS = 7;
-const WISH_TINTS = ['255, 238, 205', '255, 209, 138', '255, 178, 196', '255, 125, 149'];
+// The drawing below makes no new objects or strings per frame (glints come from a fixed pool,
+// colours are set once and faded with globalAlpha), so Safari has no garbage to stop and collect.
+const WISH_PAD = 40, WISH_PASS = 2.4, WISH_EVERY = 4.5 / motion, WISH_LOOPS = 7, GLINT_MAX = 160;
+const WISH_TINTS = ['rgb(255, 238, 205)', 'rgb(255, 209, 138)', 'rgb(255, 178, 196)', 'rgb(255, 125, 149)'];
 const wctx = wishCanvas.getContext('2d');
-const glints = [];
-let wishAt = null, glintCarry = 0, wishDrawn = false;
+const glints = Array.from({ length: GLINT_MAX }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, span: 1, r: 1, c: WISH_TINTS[0], seed: 0 }));
+const sparkGlow = wctx.createRadialGradient(0, 0, 0, 0, 0, 18);
+sparkGlow.addColorStop(0, 'rgba(255, 250, 236, 1)');
+sparkGlow.addColorStop(0.3, 'rgba(255, 205, 150, 0.6)');
+sparkGlow.addColorStop(1, 'rgba(255, 120, 150, 0)');
+const ptA = [0, 0], ptB = [0, 0];
+let wishAt = null, glintCarry = 0, glintNext = 0, glintsAlive = 0, wishDrawn = false, wishBox = null;
+addEventListener('resize', () => { wishBox = null; });
 
 // Spark position at progress p of a pass over the text, which starts at (x0, y0) in canvas pixels
-// and measures w x h.
-function wishPoint(p, x0, y0, w, h) {
+// and measures w x h, written into out.
+function wishPoint(p, x0, y0, w, h, out) {
   const th = p * WISH_LOOPS * TAU, r = 0.42 * h;
-  return [x0 + p * w - r * Math.cos(th), y0 + 0.55 * h - r * Math.sin(th)];
+  out[0] = x0 + p * w - r * Math.cos(th);
+  out[1] = y0 + 0.55 * h - r * Math.sin(th);
+  return out;
 }
 
 function updateWish(dt, t) {
@@ -1299,13 +1314,16 @@ function updateWish(dt, t) {
     wishAt = t + 0.6;
     wishText.style.setProperty('--reveal', '0%');
   }
-  if (wishAt === null && !glints.length) {
+  if (wishAt === null && !glintsAlive) {
     if (wishDrawn) wctx.clearRect(0, 0, wishCanvas.width, wishCanvas.height);
     wishDrawn = false;
     return;
   }
-  const w = wishText.offsetWidth, h = wishText.offsetHeight, dpr = Math.min(devicePixelRatio || 1, 2);
-  const cs = getComputedStyle(wishText), padX = parseFloat(cs.paddingLeft), padY = parseFloat(cs.paddingTop);
+  if (!wishBox) {
+    const cs = getComputedStyle(wishText);
+    wishBox = { w: wishText.offsetWidth, h: wishText.offsetHeight, padX: parseFloat(cs.paddingLeft), padY: parseFloat(cs.paddingTop) };
+  }
+  const { w, h, padX, padY } = wishBox, dpr = Math.min(devicePixelRatio || 1, 2);
   const x0 = WISH_PAD + padX, y0 = WISH_PAD + padY, tw = w - 2 * padX, th = h - 2 * padY;
   const cw = Math.round((w + 2 * WISH_PAD) * dpr), ch = Math.round((h + 2 * WISH_PAD) * dpr);
   if (wishCanvas.width !== cw || wishCanvas.height !== ch) {
@@ -1328,36 +1346,40 @@ function updateWish(dt, t) {
   if (p >= 0 && p < 1) {
     const fade = smooth(p / 0.06) * (1 - smooth((p - 0.94) / 0.06));
     // A short glowing stroke behind the spark shows the loops it is turning.
+    wctx.strokeStyle = 'rgb(255, 214, 160)';
+    let a = wishPoint(Math.max(p, 0), x0, y0, tw, th, ptA), b = ptB;
     for (let j = 1; j <= 24; j++) {
-      const a = wishPoint(Math.max(p - (j - 1) * 0.0028, 0), x0, y0, tw, th);
-      const b = wishPoint(Math.max(p - j * 0.0028, 0), x0, y0, tw, th);
+      wishPoint(Math.max(p - j * 0.0028, 0), x0, y0, tw, th, b);
       const k = 1 - j / 24;
-      wctx.strokeStyle = `rgba(255, 214, 160, ${0.7 * k * fade})`;
+      wctx.globalAlpha = 0.7 * k * fade;
       wctx.lineWidth = 0.6 + 2.4 * k;
       wctx.beginPath();
       wctx.moveTo(a[0], a[1]);
       wctx.lineTo(b[0], b[1]);
       wctx.stroke();
+      const swap = a;
+      a = b;
+      b = swap;
     }
-    const [x, y] = wishPoint(p, x0, y0, tw, th);
+    const x = wishPoint(p, x0, y0, tw, th, ptA)[0], y = ptA[1];
     glintCarry += 110 * dt;
     for (; glintCarry >= 1; glintCarry--) {
-      const span = rnd(0.5, 1.1);
-      glints.push({ x, y, vx: rnd(-28, 28), vy: rnd(-30, 12), life: span, span, r: rnd(0.8, 2.2), c: pick(WISH_TINTS), seed: rnd(0, 50) });
+      const g = glints[glintNext], span = rnd(0.5, 1.1);
+      glintNext = (glintNext + 1) % GLINT_MAX;
+      g.x = x; g.y = y; g.vx = rnd(-28, 28); g.vy = rnd(-30, 12);
+      g.life = g.span = span; g.r = rnd(0.8, 2.2); g.c = pick(WISH_TINTS); g.seed = rnd(0, 50);
     }
-    const glow = wctx.createRadialGradient(x, y, 0, x, y, 18);
-    glow.addColorStop(0, `rgba(255, 250, 236, ${fade})`);
-    glow.addColorStop(0.3, `rgba(255, 205, 150, ${0.6 * fade})`);
-    glow.addColorStop(1, 'rgba(255, 120, 150, 0)');
-    wctx.fillStyle = glow;
-    wctx.beginPath();
-    wctx.arc(x, y, 18, 0, TAU);
-    wctx.fill();
-    // Four-point glint, turning as it goes.
     wctx.save();
     wctx.translate(x, y);
+    wctx.globalAlpha = fade;
+    wctx.fillStyle = sparkGlow;
+    wctx.beginPath();
+    wctx.arc(0, 0, 18, 0, TAU);
+    wctx.fill();
+    // Four-point glint, turning as it goes.
     wctx.rotate(t * 5);
-    wctx.strokeStyle = `rgba(255, 246, 228, ${0.9 * fade})`;
+    wctx.globalAlpha = 0.9 * fade;
+    wctx.strokeStyle = 'rgb(255, 246, 228)';
     wctx.lineWidth = 1.3;
     for (let k = 0; k < 4; k++) {
       const len = k % 2 ? 9 : 15;
@@ -1369,27 +1391,27 @@ function updateWish(dt, t) {
     wctx.restore();
   }
 
-  for (let i = glints.length - 1; i >= 0; i--) {
-    const g = glints[i];
+  glintsAlive = 0;
+  for (const g of glints) {
+    if (g.life <= 0) continue;
     g.life -= dt;
-    if (g.life <= 0) {
-      glints[i] = glints[glints.length - 1];
-      glints.pop();
-      continue;
-    }
+    if (g.life <= 0) continue;
+    glintsAlive++;
     g.vy += 60 * dt;
     g.x += g.vx * dt;
     g.y += g.vy * dt;
     const a = (g.life / g.span) * (0.55 + 0.45 * Math.sin(t * 22 + g.seed));
-    wctx.fillStyle = `rgba(${g.c}, ${0.22 * a})`;
+    wctx.fillStyle = g.c;
+    wctx.globalAlpha = 0.22 * a;
     wctx.beginPath();
     wctx.arc(g.x, g.y, g.r * 3, 0, TAU);
     wctx.fill();
-    wctx.fillStyle = `rgba(${g.c}, ${a})`;
+    wctx.globalAlpha = a;
     wctx.beginPath();
     wctx.arc(g.x, g.y, g.r, 0, TAU);
     wctx.fill();
   }
+  wctx.globalAlpha = 1;
   wctx.globalCompositeOperation = 'source-over';
 }
 
@@ -1412,6 +1434,7 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   clock += dt;
+  dbg.frames++;
   detect(now);
   update(dt, clock);
   renderer.render(scene, camera);
@@ -1422,8 +1445,11 @@ requestAnimationFrame(frame);
 // ---------- hand tracking ----------
 const TRACKER_OPTIONS = {
   runningMode: 'VIDEO', numHands: 2,
-  minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+  minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4,
 };
+// At most about 20 detections a second: gestures still register within a tenth of a second, and
+// the GPU, which the tracker shares with the scene, gets room to draw.
+const DETECT_GAP_MS = 50;
 
 // Inference runs in a worker so it never stalls rendering; the main thread is only a fallback.
 // The worker is classic because the wasm loader calls importScripts, and the .cjs bundle is
@@ -1435,16 +1461,23 @@ let tracker;
   new Function('exports', await (await fetch('${VISION_URL}/vision_bundle.cjs')).text())(lib);
   const files = await lib.FilesetResolver.forVisionTasks('${VISION_URL}/wasm');
   const options = (delegate) => ({ baseOptions: { modelAssetPath: '${HAND_MODEL_URL}', delegate }, ...${JSON.stringify(TRACKER_OPTIONS)} });
-  try { tracker = await lib.HandLandmarker.createFromOptions(files, options('GPU')); }
-  catch (e) { tracker = await lib.HandLandmarker.createFromOptions(files, options('CPU')); }
+  let delegate = 'GPU';
+  try {
+    if (${FORCE_CPU}) throw new Error('CPU requested');
+    tracker = await lib.HandLandmarker.createFromOptions(files, options('GPU'));
+  } catch (e) {
+    delegate = 'CPU';
+    tracker = await lib.HandLandmarker.createFromOptions(files, options('CPU'));
+  }
   tracker.detectForVideo(new ImageData(64, 64), 1);
-  postMessage({ ready: true });
+  postMessage({ ready: true, delegate });
 })().catch((e) => postMessage({ error: String((e && e.message) || e) }));
 onmessage = ({ data }) => {
   let res = { landmarks: [], worldLandmarks: [] };
+  const t0 = performance.now();
   try { res = tracker.detectForVideo(data.frame, data.ts); } catch (e) {}
   data.frame.close();
-  postMessage({ landmarks: res.landmarks, worldLandmarks: res.worldLandmarks });
+  postMessage({ landmarks: res.landmarks, worldLandmarks: res.worldLandmarks, ms: performance.now() - t0 });
 };`;
 
 let worker = null, workerBusy = false, workerSentAt = 0, fellBack = false;
@@ -1464,10 +1497,14 @@ function startWorker() {
     return;
   }
   worker.onmessage = ({ data }) => {
-    if (data.ready) trackerReady = true;
-    else if (data.error) useMainThread(data.error);
+    if (data.ready) {
+      trackerReady = true;
+      dbg.delegate = data.delegate;
+    } else if (data.error) useMainThread(data.error);
     else {
       workerBusy = false;
+      dbg.inferMs = data.ms;
+      dbg.tripMs = performance.now() - workerSentAt;
       readGesture(data, performance.now());
     }
   };
@@ -1495,10 +1532,13 @@ async function loadTracker() {
   const options = (delegate) => ({ baseOptions: { modelAssetPath: HAND_MODEL_URL, delegate }, ...TRACKER_OPTIONS });
   let tracker;
   try {
+    if (FORCE_CPU) throw new Error('CPU requested');
     tracker = await HandLandmarker.createFromOptions(files, options('GPU'));
+    dbg.delegate = 'GPU';
   } catch (e) {
     console.warn('GPU hand tracking unavailable, using CPU', e);
     tracker = await HandLandmarker.createFromOptions(files, options('CPU'));
+    dbg.delegate = 'CPU';
   }
   // First inference builds the graph; do it now instead of on the first camera frame.
   const warm = document.createElement('canvas');
@@ -1508,11 +1548,33 @@ async function loadTracker() {
 }
 startWorker();
 
+if (DEBUG) {
+  const box = document.createElement('pre');
+  box.style.cssText = 'position:fixed;left:8px;top:8px;z-index:20;margin:0;padding:8px 10px;'
+    + 'font:12px/1.45 ui-monospace,Menlo,monospace;color:#d8ffe8;background:rgba(0,0,0,0.65);border-radius:8px;pointer-events:none';
+  document.body.appendChild(box);
+  let since = performance.now();
+  setInterval(() => {
+    const now = performance.now(), sec = (now - since) / 1000, p = dbg.pose;
+    box.textContent = [
+      `fps ${(dbg.frames / sec).toFixed(0)}   pixel ratio ${pixelRatio}`,
+      `tracking ${worker ? 'worker' : 'main thread'} ${dbg.delegate}   ${(dbg.detections / sec).toFixed(0)}/s`,
+      `infer ${dbg.inferMs.toFixed(0)} ms   round trip ${dbg.tripMs.toFixed(0)} ms`,
+      `hands ${dbg.hands}   pose ${(p && p.g) || '-'}   pinch ${p ? p.pinch.toFixed(2) : '-'}`,
+      `fingers ${p && p.ext ? p.ext.map((e) => e.toFixed(2)).join(' ') : '-'}`,
+      `mode ${mode}`,
+    ].join('\n');
+    dbg.frames = dbg.detections = 0;
+    since = now;
+  }, 500);
+}
+
 function detect(now) {
   if (!trackerReady || !cameraOn || video.readyState < 2 || video.currentTime === lastVideoTime) return;
   if (worker) {
     // A reply that never comes must not stop tracking for good.
     if (workerBusy && now - workerSentAt < 1500) return;
+    if (now - workerSentAt < DETECT_GAP_MS) return;
     lastVideoTime = video.currentTime;
     workerBusy = true;
     workerSentAt = now;
@@ -1533,6 +1595,7 @@ function detect(now) {
     return;
   }
   detectMs += (performance.now() - t0 - detectMs) * 0.2;
+  dbg.inferMs = dbg.tripMs = detectMs;
   nextDetectAt = now + Math.min(80, Math.max(30, detectMs * 3));
   readGesture(res, now);
 }
@@ -1552,7 +1615,7 @@ function handPose(w) {
   if (pinch < 0.22 || (pinch < 0.32 && (ext[1] > 1.1 || ext[2] > 1.1 || ext[3] > 1.1))) g = 'PHOTO';
   else if (down >= 3 && up === 0) g = 'TREE';
   else if (up >= 3) g = 'EXPLODE';
-  return { g, pinch };
+  return { g, pinch, ext };
 }
 
 // One step each time the hand has moved DRAG_STEP from where counting started. Counting restarts
@@ -1581,13 +1644,17 @@ function isHeart([a, b], vw, vh) {
 
 function readGesture(res, now) {
   const hands = res.landmarks || [];
+  dbg.detections++;
+  dbg.hands = hands.length;
   camBox.classList.toggle('hand', hands.length > 0);
   if (!hands.length) {
     candidate = null;
     hits = 0;
     dragAnchor = null;
     closing = false;
-    if (now - lastHandAt > 1200) {
+    dbg.pose = null;
+    // Tracking can drop out for a moment; only a hand gone for a while sends the scene home.
+    if (now - lastHandAt > 2500) {
       handTarget = 0;
       if (!manual) setMode('TREE');
     }
@@ -1601,6 +1668,7 @@ function readGesture(res, now) {
   handTarget = (0.5 - lm[9].x) * 2.4;
   const pose = hands.length === 2 && isHeart(hands, vw, vh) ? { g: 'HEART', pinch: 1 } : handPose(res.worldLandmarks[main]);
   const g = pose.g;
+  dbg.pose = pose;
   // Closing fingers stop the carousel with the lit photo centred. If it changed just before, the
   // pinch was aimed at the previous one, so that one comes back.
   const closingNow = mode === 'EXPLODE' && hands.length === 1 && pose.pinch < 0.5;
