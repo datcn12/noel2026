@@ -3,12 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Magic Christmas 2025</title>
+<title>Magic Christmas 2026</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='27' y='51' width='10' height='11' rx='1.5' fill='%238e5c14'/%3E%3Cpath fill='%231f6b45' d='M32 29 5 55h54z'/%3E%3Cpath fill='%2326804f' d='M32 19 10 43h44z'/%3E%3Cpath fill='%232e9a5c' d='M32 10 16 31h32z'/%3E%3Ccircle cx='23' cy='48' r='3' fill='%23d23047'/%3E%3Ccircle cx='41' cy='50' r='2.7' fill='%23ffd27a'/%3E%3Ccircle cx='39' cy='37' r='2.6' fill='%23d23047'/%3E%3Ccircle cx='26' cy='34' r='2.4' fill='%23ffd27a'/%3E%3Cpath fill='%23ffc65c' d='M32 0.5 34.3 6.8 41 7.1 35.7 11.2 37.6 17.7 32 13.9 26.4 17.7 28.3 11.2 23 7.1 29.7 6.8z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://storage.googleapis.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Ballet:opsz@16..72&family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Ballet:opsz@16..72&family=Charm:wght@400;700&family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
   :root {
@@ -19,6 +20,7 @@
     --rose: #ff7d95;
     --script: 'Ballet', cursive;
     --serif: 'Fraunces', Georgia, serif;
+    --hand: 'Charm', 'Fraunces', Georgia, serif;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -51,15 +53,33 @@
     position: fixed; left: 0; right: 0; top: 50%; margin: 0;
     transform: translateY(-50%);
     text-align: center; pointer-events: none;
-    font: italic 400 clamp(36px, 6vw, 76px)/1 var(--serif);
-    font-variation-settings: 'SOFT' 100, 'WONK' 1;
+    font: 400 clamp(50px, 6.6vw, 84px)/1 var(--script);
     color: #fff2f5;
     text-shadow: 0 0 2px rgba(255, 255, 255, 0.85), 0 0 24px rgba(255, 64, 120, 0.8), 0 0 64px rgba(90, 6, 40, 0.95);
     opacity: 0; transition: opacity 0.6s ease;
   }
-  #love.on { opacity: 1; transition-duration: 1s; transition-delay: 0.5s; }
-  #love span { display: inline-flex; align-items: center; gap: 0.3em; }
-  #love svg { width: 0.6em; height: 0.6em; fill: var(--rose); filter: drop-shadow(0 0 10px rgba(255, 80, 130, 0.9)); }
+  #love.on, #wish.on { opacity: 1; transition-duration: 1s; transition-delay: 0.5s; }
+  /* Two equal outer columns keep the middle word on the centre line whatever the names' widths. */
+  #love .names { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 0.3em; }
+  #love .names > span:first-child { justify-self: end; }
+  #love .names > span:last-child { justify-self: start; }
+
+  #wish {
+    position: fixed; left: 0; right: 0; bottom: 74%;
+    display: flex; justify-content: center; pointer-events: none;
+    opacity: 0; transition: opacity 0.6s ease;
+  }
+  #wish .line { position: relative; }
+  #wish p {
+    margin: 0; padding: 22px 26px; white-space: nowrap;
+    font: 400 clamp(26px, 4vw, 48px)/1.3 var(--script); color: #fff2f5;
+    text-shadow: 0 0 2px rgba(255, 255, 255, 0.8), 0 0 18px rgba(255, 64, 120, 0.75);
+    /* The spark writes the line: everything left of it shows, with a soft edge. The padding keeps
+       the glow inside the masked box. */
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--reveal, 200%) - 0.8em), transparent var(--reveal, 200%));
+    mask-image: linear-gradient(90deg, #000 calc(var(--reveal, 200%) - 0.8em), transparent var(--reveal, 200%));
+  }
+  #wish canvas { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); }
 
   #corner {
     position: fixed; top: 14px; right: 14px;
@@ -108,6 +128,7 @@
   }
   #guide button:hover { color: var(--warm); }
   #guide .ico { font-size: 18px; line-height: 1; }
+  #guide [data-mode="PHOTO"] .ico { display: inline-block; transform: rotate(-90deg); }
   #guide button.on { color: #2b1606; background: linear-gradient(#ffe4b5, #ffc677); box-shadow: 0 0 18px rgba(255, 190, 110, 0.45); }
   #guide button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
@@ -122,7 +143,12 @@
     opacity: 0; transform: translateY(8px); transition: opacity 1s ease, transform 1s ease;
   }
   #lock.ready #gate { opacity: 1; transform: none; }
-  #gate label { font: italic 400 clamp(26px, 4vw, 40px)/1.25 var(--serif); text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
+  #gate .dedication {
+    margin: 0 0 6px; max-width: 14em; text-wrap: balance;
+    font: 700 clamp(30px, 4.6vw, 48px)/1.3 var(--hand); color: #ffe6bd;
+    text-shadow: 0 0 2px rgba(255, 240, 214, 0.8), 0 0 22px rgba(255, 178, 96, 0.45);
+  }
+  #gate label { font: 700 clamp(25px, 3.6vw, 36px)/1.3 var(--hand); text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
   #date {
     width: 8em; max-width: 100%; padding: 6px 0 10px;
     font: 400 clamp(30px, 5vw, 46px)/1 var(--serif); letter-spacing: 0.04em;
@@ -134,12 +160,12 @@
   #date::placeholder { color: rgba(255, 243, 224, 0.24); }
   #date::selection { background: rgba(255, 209, 138, 0.35); color: #fff; }
   #date:focus { border-bottom-color: var(--gold); }
-  #err { margin: -10px 0 0; min-height: 1.3em; font-size: 16px; color: #ffb3c1; opacity: 0; transition: opacity 0.2s; }
+  #err { margin: -10px 0 0; min-height: 1.3em; font: 700 18px/1.3 var(--hand); color: #ffb3c1; opacity: 0; transition: opacity 0.2s; }
   #err.on { opacity: 1; }
   #gate button {
     appearance: none; border: 0; cursor: pointer;
     padding: 14px 38px; border-radius: 999px;
-    font: 500 17px/1 var(--serif); color: #2b1606;
+    font: 700 19px/1 var(--hand); color: #2b1606;
     background: linear-gradient(#ffe4b5, #ffc677);
     box-shadow: 0 0 24px rgba(255, 190, 110, 0.35);
     transition: box-shadow 0.2s ease, transform 0.12s ease;
@@ -147,7 +173,7 @@
   #gate button:hover { box-shadow: 0 0 34px rgba(255, 190, 110, 0.6); }
   #gate button:active { transform: scale(0.97); }
   #gate button:focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; }
-  #gate .note { margin: 0; max-width: 32em; font-size: 14px; line-height: 1.5; color: rgba(255, 243, 224, 0.5); text-wrap: balance; }
+  #gate .note { margin: 0; max-width: 30em; font: 700 16px/1.5 var(--hand); color: rgba(255, 243, 224, 0.5); text-wrap: balance; }
   .shake { animation: shake 0.42s ease; }
   @keyframes shake {
     20% { transform: translateX(-9px); } 40% { transform: translateX(8px); }
@@ -171,8 +197,9 @@
 <body>
   <div id="scene"></div>
 
-  <h1 id="title" lang="en">Merry Christmas<span>2025</span></h1>
-  <p id="love" aria-hidden="true"><span>CND <svg viewBox="0 0 32 29"><path d="M16 29 2.7 15.6A8.3 8.3 0 0 1 16 4.9a8.3 8.3 0 0 1 13.3 10.7Z"/></svg> PTNA</span></p>
+  <h1 id="title" lang="en">Merry Christmas<span>2026</span></h1>
+  <div id="wish" aria-hidden="true"><div class="line"><p>Chúc Ame giáng sinh an lành</p><canvas></canvas></div></div>
+  <p id="love" aria-hidden="true"><span class="names"><span>cưc</span><span>iu</span><span>ame</span></span></p>
 
   <div id="corner" lang="en">
     <div id="cam" hidden><video playsinline muted></video></div>
@@ -183,14 +210,15 @@
     <nav id="guide" aria-label="Gestures">
       <button type="button" data-mode="TREE" title="Make a fist"><span class="ico">✊</span>Tree</button>
       <button type="button" data-mode="EXPLODE" title="Open your hand: the photos light up in turn, move sideways to skip ahead"><span class="ico">🖐</span>Explode</button>
-      <button type="button" data-mode="PHOTO" title="Pinch to open the lit photo, keep pinching and move sideways to flip"><span class="ico">👌</span>Photo</button>
+      <button type="button" data-mode="PHOTO" title="Pinch to open the lit photo, keep pinching and move sideways to flip"><span class="ico">🤌</span>Photo</button>
       <button type="button" data-mode="HEART" title="Make a heart with both hands"><span class="ico">🫶</span>Love</button>
     </nav>
   </div>
 
   <div id="lock">
     <form id="gate" autocomplete="off">
-      <label for="date">Ngày tỏ tình thành công là</label>
+      <p class="dedication">Món quà giáng sinh dành cho Ame iu iu nè</p>
+      <label for="date">ngày tỏ tình thành công là?</label>
       <input id="date" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" spellcheck="false">
       <p id="err" aria-live="assertive">Sai rồiiiiiiii</p>
       <button type="submit">Mở quà</button>
@@ -200,7 +228,7 @@
 
 <script type="module">
 const PASSWORD = '18102025';
-const PHOTO_FILES = ['./image1.jpeg', './image2.jpeg', './image3.jpeg', './image4.jpeg', './image5.jpeg'];
+const PHOTO_FILES = Array.from({ length: 19 }, (_, i) => `./image${i + 1}.jpeg`);
 const MUSIC_URL = './audio.mp3';
 const VISION_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
 const HAND_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -223,6 +251,7 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.35 : 1
 
 const $ = (id) => document.getElementById(id);
 const titleEl = $('title'), loveEl = $('love'), loveBeat = loveEl.firstElementChild;
+const wishEl = $('wish'), wishText = wishEl.querySelector('p'), wishCanvas = wishEl.querySelector('canvas');
 const hud = $('hud'), statusEl = $('status'), camBox = $('cam'), video = camBox.querySelector('video');
 const chips = [...document.querySelectorAll('#guide button')];
 const lock = $('lock'), gate = $('gate'), dateIn = $('date'), errEl = $('err');
@@ -321,6 +350,8 @@ const heartCurve = sampledCurve(Array.from({ length: 720 }, (_, i) => {
   return [16 * Math.sin(t) ** 3, 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)];
 }), true);
 const HEART_S = 1.75, HEART_CY = -2.7;
+// Height of the heart's top above the view centre, to set the wish line just above it.
+const HEART_TOP = (Math.max(...heartCurve.pts.map((p) => p[1])) - HEART_CY) * HEART_S;
 
 function heartPoint(fill) {
   let [x, y] = alongCurve(heartCurve, Math.random()), z;
@@ -785,7 +816,7 @@ PHOTO_FILES.forEach((src) => {
   }));
   halo.position.z = -0.05;
   mesh.add(halo);
-  mesh.userData = { halo, light: 1 };
+  mesh.userData = { halo, light: 1, hop: 0 };
   mesh.visible = false;
   mesh.position.set(0, Y_LOOK, 0);
   mesh.scale.setScalar(0.0001);
@@ -802,6 +833,269 @@ PHOTO_FILES.forEach((src) => {
   img.src = src;
 });
 
+// ---------- unlock spin ----------
+// After the password the photos spring out one after another at the foot of the tree and climb
+// it in a whirl that narrows toward the star, a spiral staircase of photos. Their speed along
+// the path stays the same, so the turns quicken as the ring tightens, like a skater pulling in.
+// Each draws a ribbon of light and sheds sparks. One by one they spiral into the star, which
+// flickers at each; the last makes it flare, send out a ring of light and pour glitter down.
+const SPIN_END = 3.4, EMERGE_S = 0.45, CLIMB_A = 0.1, CLIMB_B = 3.0, COLLAPSE_S = 0.4;
+const R_BASE = 30, R_TOP = 9, SPIN_SPEED = 170 * motion;
+const BASE_Y = TREE_Y0 + 4, STAR_Y = TREE_Y0 + TREE_H + 3.2;
+const RIBBON_N = 48, RIBBON_S = 0.45, RIBBON_W = 4.2, BURST_N = small ? 380 : 600;
+// However many photos there are, the chain of them takes at most 1.4 s to pass, and the sparks
+// and light they give off are shared out, so more photos do not mean more glare.
+const GAPS = Math.max(PHOTO_FILES.length - 1, 1), STAGGER = Math.min(0.2, 1.4 / GAPS);
+const DUST_RATE = 350 / PHOTO_FILES.length, POP_N = Math.round(160 / GAPS);
+const RIBBON_GAIN = Math.min(1, (2 * STAGGER) / RIBBON_S);
+const LAST_IN = SPIN_END + (PHOTO_FILES.length - 1) * STAGGER, INTRO_END = LAST_IN + RIBBON_S;
+let introAt = null, prevS = -1, flashAt = null, flashPower = 0, shockAt = null, ringFit = 1;
+const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const climb = (s) => smooth((s - CLIMB_A) / (CLIMB_B - CLIMB_A));
+const ringR = (s) => R_BASE + (R_TOP - R_BASE) * climb(s);
+
+// Angle turned by time s, integrated once at a steady speed along the ring.
+const ANGLE_DT = 1 / 240, spinAngle = new Float32Array(Math.ceil(SPIN_END / ANGLE_DT) + 2);
+for (let k = 1; k < spinAngle.length; k++) {
+  spinAngle[k] = spinAngle[k - 1] + (SPIN_SPEED / ringR((k - 0.5) * ANGLE_DT)) * ANGLE_DT;
+}
+
+// Puts photo i at time s of the spin into out and returns its scale. Every photo runs the same
+// path STAGGER behind the one before, like beads on one thread, so they never bunch up.
+function introPoint(i, s, out) {
+  s = Math.min(Math.max(s - i * STAGGER, 0), SPIN_END);
+  const f = s / ANGLE_DT, k = Math.min(Math.floor(f), spinAngle.length - 2);
+  const a = spinAngle[k] + (spinAngle[k + 1] - spinAngle[k]) * (f - k);
+  const c = climb(s), open = smooth(s / EMERGE_S) * (1 - smooth((s - SPIN_END + COLLAPSE_S) / COLLAPSE_S));
+  const r = ringR(s) * open * ringFit;
+  out.set(Math.sin(a) * r, BASE_Y + (STAR_Y - BASE_Y) * c, Math.cos(a) * r);
+  return (1.2 - 0.65 * c) * open;
+}
+
+// Light ribbons: a strip through each photo's recent path, turned to face the camera,
+// white-hot along the middle and tapering to nothing at the tail.
+const ribbonMat = new THREE.ShaderMaterial({
+  vertexShader: `
+    attribute float aSide, aGlow;
+    varying float vSide, vGlow;
+    void main() {
+      vSide = aSide;
+      vGlow = aGlow;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `
+    varying float vSide, vGlow;
+    void main() {
+      float d = vSide * vSide;
+      vec3 col = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.95, 0.86), exp(-d * 10.0));
+      gl_FragColor = vec4(col * vGlow * exp(-d * 2.5) * (1.0 - d), 1.0);
+    }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+});
+const ribbonIndex = [];
+for (let j = 0; j < RIBBON_N - 1; j++) {
+  const v = 2 * j;
+  ribbonIndex.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+}
+const ribbonSide = Float32Array.from({ length: RIBBON_N * 2 }, (_, v) => (v % 2 ? 1 : -1));
+const ribbons = photos.map(() => {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RIBBON_N * 6), 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aSide', new THREE.BufferAttribute(ribbonSide, 1));
+  geo.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(RIBBON_N * 2), 1).setUsage(THREE.DynamicDrawUsage));
+  geo.setIndex(ribbonIndex);
+  const mesh = new THREE.Mesh(geo, ribbonMat);
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  scene.add(mesh);
+  return mesh;
+});
+
+const ribbonPts = Array.from({ length: RIBBON_N }, () => new THREE.Vector3());
+const ribbonScale = new Float32Array(RIBBON_N);
+const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+
+function updateRibbon(mesh, i, s) {
+  const pts = ribbonPts, pos = mesh.geometry.attributes.position, glowAttr = mesh.geometry.attributes.aGlow;
+  for (let j = 0; j < RIBBON_N; j++) ribbonScale[j] = introPoint(i, s - (j * RIBBON_S) / (RIBBON_N - 1), pts[j]);
+  for (let j = 0; j < RIBBON_N; j++) {
+    const fade = 1 - j / (RIBBON_N - 1), p = pts[j];
+    tmpA.subVectors(pts[Math.max(j - 1, 0)], pts[Math.min(j + 1, RIBBON_N - 1)]);
+    tmpA.cross(tmpB.subVectors(camera.position, p));
+    const len = tmpA.length(), half = (RIBBON_W * ribbonScale[j] * Math.pow(fade, 0.6)) / 2;
+    if (len > 1e-6) tmpA.multiplyScalar(half / len); else tmpA.set(0, 0, 0);
+    pos.setXYZ(2 * j, p.x - tmpA.x, p.y - tmpA.y, p.z - tmpA.z);
+    pos.setXYZ(2 * j + 1, p.x + tmpA.x, p.y + tmpA.y, p.z + tmpA.z);
+    const g = RIBBON_GAIN * Math.pow(fade, 1.3) * Math.min(1, ribbonScale[j] * 2);
+    glowAttr.setX(2 * j, g);
+    glowAttr.setX(2 * j + 1, g);
+  }
+  pos.needsUpdate = true;
+  glowAttr.needsUpdate = true;
+}
+
+// Sparks: shed by the flying photos, and thrown from the star when it flares.
+const N_DUST = small ? 800 : 1200;
+const DUST_TINTS = [C.warm, C.warm, C.gold, C.gold, C.amber, C.blush];
+const dust = {
+  pos: new Float32Array(N_DUST * 3), vel: new Float32Array(N_DUST * 3), color: new Float32Array(N_DUST * 3),
+  size: new Float32Array(N_DUST), fade: new Float32Array(N_DUST), life: new Float32Array(N_DUST),
+  span: new Float32Array(N_DUST), seed: Float32Array.from({ length: N_DUST }, Math.random),
+  next: 0, busy: false, spawned: false,
+};
+const dustGeo = new THREE.BufferGeometry();
+for (const [name, arr, n] of [['position', dust.pos, 3], ['aColor', dust.color, 3], ['aSize', dust.size, 1], ['aFade', dust.fade, 1], ['aSeed', dust.seed, 1]]) {
+  dustGeo.setAttribute(name, new THREE.BufferAttribute(arr, n).setUsage(THREE.DynamicDrawUsage));
+}
+const dustMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uPixelScale: { value: 500 }, uMaxPoint: { value: MAX_POINT } },
+  vertexShader: `
+    uniform float uTime, uPixelScale, uMaxPoint;
+    attribute vec3 aColor;
+    attribute float aSize, aFade, aSeed;
+    varying vec3 vColor;
+    void main() {
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      float px = aSize * uPixelScale / max(-mv.z, 0.1);
+      float tw = 0.4 + 0.6 * pow(0.5 + 0.5 * sin(uTime * (9.0 + aSeed * 14.0) + aSeed * 60.0), 2.0);
+      gl_PointSize = clamp(px, 1.5, uMaxPoint);
+      vColor = aColor * tw * aFade * min(1.0, px / 1.5);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    varying vec3 vColor;
+    void main() {
+      vec2 p = gl_PointCoord * 2.0 - 1.0;
+      float r2 = dot(p, p);
+      if (r2 > 1.0) discard;
+      float core = exp(-r2 * 14.0), halo = exp(-r2 * 3.5) * 0.32;
+      gl_FragColor = vec4((vColor + vec3(0.25 * core * length(vColor))) * (core + halo) * (1.0 - r2), 1.0);
+    }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+});
+const dustPoints = new THREE.Points(dustGeo, dustMat);
+dustPoints.frustumCulled = false;
+scene.add(dustPoints);
+
+function spawnDust(x, y, z, vx, vy, vz, span, size) {
+  const i = dust.next, j = i * 3, col = pick(DUST_TINTS);
+  dust.next = (i + 1) % N_DUST;
+  dust.pos[j] = x; dust.pos[j + 1] = y; dust.pos[j + 2] = z;
+  dust.vel[j] = vx; dust.vel[j + 1] = vy; dust.vel[j + 2] = vz;
+  dust.color[j] = col[0]; dust.color[j + 1] = col[1]; dust.color[j + 2] = col[2];
+  dust.life[i] = dust.span[i] = span;
+  dust.size[i] = size;
+  dust.busy = dust.spawned = true;
+}
+
+// Sparks drift down under light gravity and air drag, twinkling out over their life.
+function stepDust(dt) {
+  if (!dust.busy) return;
+  const drag = Math.exp(-1.4 * dt);
+  let alive = false;
+  for (let i = 0; i < N_DUST; i++) {
+    if (dust.life[i] <= 0) continue;
+    const j = i * 3;
+    dust.life[i] -= dt;
+    dust.vel[j + 1] -= 6 * dt;
+    for (let k = j; k < j + 3; k++) {
+      dust.vel[k] *= drag;
+      dust.pos[k] += dust.vel[k] * dt;
+    }
+    dust.fade[i] = Math.max(dust.life[i], 0) / dust.span[i];
+    alive = true;
+  }
+  const a = dustGeo.attributes;
+  a.position.needsUpdate = a.aFade.needsUpdate = true;
+  if (dust.spawned) {
+    a.aColor.needsUpdate = a.aSize.needsUpdate = true;
+    dust.spawned = false;
+  }
+  dust.busy = alive;
+}
+
+const shock = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: glowTexture([[0, 'rgba(255, 210, 140, 0)'], [0.74, 'rgba(255, 210, 140, 0)'], [0.84, 'rgba(255, 236, 196, 0.85)'], [0.9, 'rgba(255, 190, 110, 0.25)'], [1, 'rgba(255, 170, 80, 0)']]),
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+}));
+shock.position.set(0, STAR_Y, 0);
+shock.visible = false;
+scene.add(shock);
+
+let dustCarry = 0;
+
+// Runs the unlock spin and its sparks; returns how strongly the star flares (0 to 1).
+function updateIntro(dt, t) {
+  // A gesture away from the tree ends the spin; the photos then glide on from where they are.
+  if (introAt !== null && mode !== 'TREE') introAt = null;
+  let s = introAt === null ? -1 : t - introAt;
+  // Each photo reaching the star makes it flicker; the last one sets it off.
+  for (let i = 0; i < photos.length && s >= 0; i++) {
+    const arrive = SPIN_END + i * STAGGER;
+    if (prevS >= arrive || s < arrive) continue;
+    const last = i === photos.length - 1;
+    flashAt = t;
+    flashPower = last ? 1 : 0.35;
+    if (last) shockAt = t;
+    starBurst(last ? BURST_N : POP_N, last);
+  }
+  if (s >= INTRO_END) introAt = null;
+  if (introAt === null) s = -1;
+  prevS = s;
+  dustCarry += s >= 0 ? DUST_RATE * dt : 0;
+  const shed = Math.floor(dustCarry);
+  dustCarry -= shed;
+  photos.forEach((m, i) => {
+    const rib = ribbons[i];
+    rib.visible = s >= 0 && !!m.material.map;
+    if (s < 0) return;
+    const sc = introPoint(i, s, m.position);
+    m.scale.setScalar(Math.max(sc, 0.0001));
+    m.visible = sc > 0.02 && !!m.material.map;
+    m.userData.halo.material.opacity = Math.min(1, sc);
+    m.userData.light = 1;
+    m.material.color.setScalar(1);
+    m.lookAt(camera.position);
+    // Lean into the direction of travel as seen on screen, upright when moving straight up or down.
+    introPoint(i, s - 0.02, tmpB);
+    tmpA.copy(m.position).project(camera);
+    tmpB.project(camera);
+    const dx = (tmpA.x - tmpB.x) * camera.aspect, dy = tmpA.y - tmpB.y, len = Math.hypot(dx, dy);
+    if (len > 1e-6) m.rotateZ((0.6 * Math.atan(dy / dx) * Math.abs(dx)) / len);
+    updateRibbon(rib, i, s);
+    for (let k = 0; k < shed && m.visible; k++) {
+      const p = m.position;
+      spawnDust(p.x + rnd(-3, 3) * sc, p.y + rnd(-3.5, 3.5) * sc, p.z + rnd(-1, 1),
+        rnd(-1.5, 1.5), rnd(-1, 2), rnd(-1.5, 1.5), rnd(0.6, 1.4), rnd(0.5, 1.2));
+    }
+  });
+  stepDust(dt);
+  dustMat.uniforms.uTime.value = t;
+
+  const k = shockAt === null ? 1 : (t - shockAt) / 1.1;
+  shock.visible = k < 1;
+  if (shock.visible) {
+    shock.scale.setScalar(6 + 70 * (1 - (1 - k) ** 3));
+    shock.material.opacity = (1 - k) ** 2;
+  } else shockAt = null;
+  if (flashAt === null) return 0;
+  const f = t - flashAt, flare = flashPower * Math.exp(-f * 3) * smooth(f / 0.06);
+  if (f > 0.1 && flare < 0.005) flashAt = null;
+  return flare;
+}
+
+// Sparks thrown from the star. The big burst pours most of them steeply down the sides of the
+// tree and lofts the rest; a small one is a puff in all directions.
+function starBurst(n, big) {
+  for (let k = 0; k < n; k++) {
+    const lofted = big && Math.random() < 0.25, th = rnd(0, TAU);
+    const tilt = !big ? rnd(0, Math.PI) : lofted ? rnd(0.9, 2.3) : rnd(0.25, 0.6);
+    const v = !big ? rnd(5, 14) : lofted ? rnd(8, 22) : rnd(18, 46);
+    spawnDust(0, STAR_Y, 0, Math.sin(tilt) * Math.cos(th) * v, -Math.cos(tilt) * v, Math.sin(tilt) * Math.sin(th) * v,
+      big ? rnd(1.8, 3.4) : rnd(0.6, 1.2), big ? rnd(0.9, 2.0) : rnd(0.7, 1.5));
+  }
+}
+
 // ---------- layout ----------
 const bufferSize = new THREE.Vector2();
 function onResize() {
@@ -810,36 +1104,39 @@ function onResize() {
   camera.aspect = w / h;
   const tanH = Math.tan((camera.fov * Math.PI) / 360);
   camDist = Math.max(60 / tanH, 31 / (tanH * camera.aspect));
+  // On a narrow screen the widest turn of the unlock spin must leave room for a photo.
+  ringFit = Math.min(1, (camDist * tanH * camera.aspect - 6) / R_BASE);
   camera.position.set(0, Y_LOOK, camDist);
   camera.lookAt(0, Y_LOOK, 0);
   camera.far = camDist + 220;
   camera.updateProjectionMatrix();
   const pxScale = renderer.getDrawingBufferSize(bufferSize).y / (2 * tanH);
-  for (const m of [glowMat, giftMat, snowMat]) m.uniforms.uPixelScale.value = pxScale;
+  for (const m of [glowMat, giftMat, snowMat, dustMat]) m.uniforms.uPixelScale.value = pxScale;
   glowMat.uniforms.uCamDist.value = camDist;
   const viewH = 2 * PHOTO_VIEW_D * tanH;
   photoViewScale = Math.min((0.7 * viewH) / 10, (0.88 * viewH * camera.aspect) / 8.46);
   photoViewLift = 0.05 * viewH;
+  // The wish line sits just above the heart, clear of it even at the top of a beat.
+  wishEl.style.bottom = `calc(50% + ${Math.round(((HEART_TOP * 1.05) / (camDist * tanH)) * (h / 2))}px)`;
 }
 addEventListener('resize', onResize);
 onResize();
 
 // ---------- state ----------
 let mode = 'INTRO', selectedPhoto = 0, carousel = 0, carouselTarget = 0;
-// The burst lights the photos in turn; fingers starting to close or a sideways step pause it.
-const AUTO_STEP = 1.7, REACTION_MS = 500, DRAG_PAUSE_MS = 2500;
-let autoClock = 0, autoStepAt = -1e9, prevPhoto = 0, closing = false, dragPauseUntil = 0;
+// The burst turns the photos slowly past the front, lighting whichever is there, one every
+// PHOTO_DWELL seconds; fingers starting to close or a sideways step stop it with a photo centred.
+const PHOTO_DWELL = 2.3, REACTION_MS = 500, DRAG_PAUSE_MS = 2500, HOP_T = 0.8, HOP_H = 1;
+let autoStepAt = -1e9, prevPhoto = 0, closing = false, dragPauseUntil = 0;
 let baseRot = 0, handOffset = 0, handTarget = 0;
 const amt = { dim: 0.55, heart: 0, tree: 0, gift: 0, hand: 1, snow: 1 };
 
-// The carousel stops with the chosen photo in front, turning the short way round.
+// The carousel stops with the chosen photo centred in front, turning the short way round.
 function selectPhoto(i) {
   const n = photos.length, next = ((i % n) + n) % n;
-  if (next === selectedPhoto) return;
   const delta = -next * PHOTO_STEP - carouselTarget;
   carouselTarget += delta - TAU * Math.round(delta / TAU);
   selectedPhoto = next;
-  autoClock = 0;
 }
 
 function setMode(m) {
@@ -847,6 +1144,7 @@ function setMode(m) {
   mode = m;
   titleEl.classList.toggle('on', m === 'TREE');
   loveEl.classList.toggle('on', m === 'HEART');
+  wishEl.classList.toggle('on', m === 'HEART');
   for (const b of chips) b.classList.toggle('on', b.dataset.mode === m);
 }
 
@@ -868,13 +1166,12 @@ function update(dt, t) {
   approach('snow', mode === 'PHOTO' ? 0.35 : 1, 2.5, dt);
   handOffset += (handTarget - handOffset) * ease(5, dt);
   carousel += (carouselTarget - carousel) * ease(8, dt);
-  if (mode !== 'EXPLODE') {
-    autoClock = 0;
-  } else if (!closing && performance.now() > dragPauseUntil) {
-    autoClock += dt;
-    if (autoClock > AUTO_STEP) {
+  if (mode === 'EXPLODE' && !closing && performance.now() > dragPauseUntil) {
+    carouselTarget -= ((PHOTO_STEP * motion) / PHOTO_DWELL) * dt;
+    const n = photos.length, front = ((Math.round(-carousel / PHOTO_STEP) % n) + n) % n;
+    if (front !== selectedPhoto) {
       prevPhoto = selectedPhoto;
-      selectPhoto(selectedPhoto + 1);
+      selectedPhoto = front;
       autoStepAt = performance.now();
     }
   }
@@ -889,8 +1186,9 @@ function update(dt, t) {
   stepParticles(glow, glow[key], dt);
   stepParticles(gifts, gifts[key], dt);
 
+  const flare = updateIntro(dt, t);
   glowMat.uniforms.uTime.value = t;
-  glowMat.uniforms.uDim.value = amt.dim;
+  glowMat.uniforms.uDim.value = amt.dim * (1 + 0.6 * flare);
   glowMat.uniforms.uHeart.value = amt.heart;
   glowMat.uniforms.uShape.value = Math.min(1, amt.tree + amt.heart);
   giftMat.uniforms.uTime.value = t;
@@ -900,24 +1198,33 @@ function update(dt, t) {
   snowMat.uniforms.uDim.value = amt.snow;
 
   star.visible = amt.tree > 0.01;
-  star.scale.setScalar(Math.max(amt.tree, 0.0001) * (1 + 0.035 * Math.sin(t * 2.2 * motion)));
-  starHalo.material.opacity = 0.85 * amt.tree;
+  star.scale.setScalar(Math.max(amt.tree, 0.0001) * (1 + 0.035 * Math.sin(t * 2.2 * motion) + 1.3 * flare));
+  starHalo.material.opacity = Math.min(1, 0.85 * amt.tree + flare);
   ground.material.opacity = amt.tree;
   ground.visible = amt.tree > 0.01;
 
   updatePhotos(dt, t);
   if (amt.heart > 0.01) loveBeat.style.transform = `scale(${1 + 0.035 * beat})`;
+  updateWish(dt, t);
 }
 
 function updatePhotos(dt, t) {
+  if (introAt !== null) return;
   const k = ease(6, dt);
   photos.forEach((m, i) => {
+    const u = m.userData;
+    m.position.y -= u.hop;
     const a = carousel + i * PHOTO_STEP;
+    // How close the photo is to the front of the burst: 1 right there, 0 a step or more away.
+    // As the carousel turns, each photo swells, lights up and starts hopping as it comes round.
+    const near = mode === 'EXPLODE' ? smooth(1 - Math.abs(a - TAU * Math.round(a / TAU)) / PHOTO_STEP) : 0;
     const picked = i === selectedPhoto, focused = picked && mode === 'PHOTO';
     let x = Math.sin(a) * ORBIT_R, z = Math.cos(a) * ORBIT_R, s = 0;
-    let y = Y_LOOK + (picked ? 0 : Math.sin(t * 0.7 + i * 1.3) * 2);
-    if (mode === 'EXPLODE') s = picked ? 2.1 : 0.7 + 0.25 * (z / ORBIT_R + 1);
-    else if (focused) { x = 0; y = Y_LOOK + photoViewLift; z = camDist - PHOTO_VIEW_D; s = photoViewScale; }
+    let y = Y_LOOK + (1 - near) * Math.sin(t * 0.7 + i * 1.3) * 2;
+    if (mode === 'EXPLODE') {
+      const base = 0.7 + 0.25 * (z / ORBIT_R + 1);
+      s = base + (2.1 - base) * near;
+    } else if (focused) { x = 0; y = Y_LOOK + photoViewLift; z = camDist - PHOTO_VIEW_D; s = photoViewScale; }
     else if (mode !== 'PHOTO') { x = 0; y = Y_LOOK; z = 0; }
     m.position.x += (x - m.position.x) * k;
     m.position.y += (y - m.position.y) * k;
@@ -925,16 +1232,141 @@ function updatePhotos(dt, t) {
     const sc = m.scale.x + (s - m.scale.x) * k;
     m.scale.setScalar(Math.max(sc, 0.0001));
     m.visible = sc > 0.02 && !!m.material.map;
-    const u = m.userData, chosen = mode === 'EXPLODE' && picked;
-    u.halo.material.opacity += ((chosen ? 1 : 0) - u.halo.material.opacity) * k;
-    u.light += ((mode === 'EXPLODE' && !picked ? 0.6 : 1) - u.light) * k;
+    u.halo.material.opacity += (near - u.halo.material.opacity) * k;
+    u.light += ((mode === 'EXPLODE' ? 0.6 + 0.4 * near : 1) - u.light) * k;
     m.material.color.setScalar(u.light);
+    // The lit photo bobs softly like a light ball, rocking a little in the air and settling as it
+    // lands. The hop grows and fades with its halo and is added after the easing so it stays crisp.
+    const hopAmp = u.halo.material.opacity * motion, phase = Math.sin((Math.PI * t) / HOP_T);
+    u.hop = HOP_H * Math.abs(phase) * hopAmp;
+    m.position.y += u.hop;
     // The open photo stays parallel to the screen; turning it toward the camera from above
     // the view axis would tilt it into a trapezoid.
     if (focused) m.rotation.set(0, 0, 0);
     else m.lookAt(camera.position);
-    if (!picked) m.rotateZ(Math.sin(t * 0.6 + i * 2) * 0.05);
+    if (!focused) m.rotateZ(Math.sin(t * 0.6 + i * 2) * 0.05 * (1 - near));
+    if (hopAmp > 0.01) {
+      m.rotateZ(0.035 * hopAmp * phase);
+      m.scale.y = m.scale.x * (1 - 0.04 * hopAmp * (1 - Math.abs(phase)) ** 6);
+    }
   });
+}
+
+// ---------- wish line ----------
+// In Love mode a spark writes the wish above the heart. It runs along the line in loops, like a
+// pen writing cursive, the text appearing behind it, and drops glitter as it goes. After that it
+// comes back over the line every few seconds.
+const WISH_PAD = 40, WISH_PASS = 2.4, WISH_EVERY = 4.5 / motion, WISH_LOOPS = 7;
+const WISH_TINTS = ['255, 238, 205', '255, 209, 138', '255, 178, 196', '255, 125, 149'];
+const wctx = wishCanvas.getContext('2d');
+const glints = [];
+let wishAt = null, glintCarry = 0, wishDrawn = false;
+
+// Spark position at progress p of a pass over the text, which starts at (x0, y0) in canvas pixels
+// and measures w x h.
+function wishPoint(p, x0, y0, w, h) {
+  const th = p * WISH_LOOPS * TAU, r = 0.42 * h;
+  return [x0 + p * w - r * Math.cos(th), y0 + 0.55 * h - r * Math.sin(th)];
+}
+
+function updateWish(dt, t) {
+  if (mode !== 'HEART') wishAt = null;
+  else if (wishAt === null) {
+    wishAt = t + 0.6;
+    wishText.style.setProperty('--reveal', '0%');
+  }
+  if (wishAt === null && !glints.length) {
+    if (wishDrawn) wctx.clearRect(0, 0, wishCanvas.width, wishCanvas.height);
+    wishDrawn = false;
+    return;
+  }
+  const w = wishText.offsetWidth, h = wishText.offsetHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+  const cs = getComputedStyle(wishText), padX = parseFloat(cs.paddingLeft), padY = parseFloat(cs.paddingTop);
+  const x0 = WISH_PAD + padX, y0 = WISH_PAD + padY, tw = w - 2 * padX, th = h - 2 * padY;
+  const cw = Math.round((w + 2 * WISH_PAD) * dpr), ch = Math.round((h + 2 * WISH_PAD) * dpr);
+  if (wishCanvas.width !== cw || wishCanvas.height !== ch) {
+    wishCanvas.width = cw;
+    wishCanvas.height = ch;
+  }
+  wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  wctx.clearRect(0, 0, w + 2 * WISH_PAD, h + 2 * WISH_PAD);
+  wctx.globalCompositeOperation = 'lighter';
+  wishDrawn = true;
+
+  // Progress of the current pass; the first one also reveals the text.
+  const e = wishAt === null ? -1 : t - wishAt, pass = Math.floor(Math.max(e, 0) / WISH_EVERY);
+  const p = e < 0 ? -1 : (e - pass * WISH_EVERY) / WISH_PASS;
+  if (pass === 0 && e >= 0) {
+    const reveal = p >= 1 ? 2 : (padX + p * tw + 0.21 * th) / w;
+    wishText.style.setProperty('--reveal', `${(reveal * 100).toFixed(1)}%`);
+  }
+
+  if (p >= 0 && p < 1) {
+    const fade = smooth(p / 0.06) * (1 - smooth((p - 0.94) / 0.06));
+    // A short glowing stroke behind the spark shows the loops it is turning.
+    for (let j = 1; j <= 24; j++) {
+      const a = wishPoint(Math.max(p - (j - 1) * 0.0028, 0), x0, y0, tw, th);
+      const b = wishPoint(Math.max(p - j * 0.0028, 0), x0, y0, tw, th);
+      const k = 1 - j / 24;
+      wctx.strokeStyle = `rgba(255, 214, 160, ${0.7 * k * fade})`;
+      wctx.lineWidth = 0.6 + 2.4 * k;
+      wctx.beginPath();
+      wctx.moveTo(a[0], a[1]);
+      wctx.lineTo(b[0], b[1]);
+      wctx.stroke();
+    }
+    const [x, y] = wishPoint(p, x0, y0, tw, th);
+    glintCarry += 110 * dt;
+    for (; glintCarry >= 1; glintCarry--) {
+      const span = rnd(0.5, 1.1);
+      glints.push({ x, y, vx: rnd(-28, 28), vy: rnd(-30, 12), life: span, span, r: rnd(0.8, 2.2), c: pick(WISH_TINTS), seed: rnd(0, 50) });
+    }
+    const glow = wctx.createRadialGradient(x, y, 0, x, y, 18);
+    glow.addColorStop(0, `rgba(255, 250, 236, ${fade})`);
+    glow.addColorStop(0.3, `rgba(255, 205, 150, ${0.6 * fade})`);
+    glow.addColorStop(1, 'rgba(255, 120, 150, 0)');
+    wctx.fillStyle = glow;
+    wctx.beginPath();
+    wctx.arc(x, y, 18, 0, TAU);
+    wctx.fill();
+    // Four-point glint, turning as it goes.
+    wctx.save();
+    wctx.translate(x, y);
+    wctx.rotate(t * 5);
+    wctx.strokeStyle = `rgba(255, 246, 228, ${0.9 * fade})`;
+    wctx.lineWidth = 1.3;
+    for (let k = 0; k < 4; k++) {
+      const len = k % 2 ? 9 : 15;
+      wctx.beginPath();
+      wctx.moveTo(0, 0);
+      wctx.lineTo(len * Math.cos((k * TAU) / 4), len * Math.sin((k * TAU) / 4));
+      wctx.stroke();
+    }
+    wctx.restore();
+  }
+
+  for (let i = glints.length - 1; i >= 0; i--) {
+    const g = glints[i];
+    g.life -= dt;
+    if (g.life <= 0) {
+      glints[i] = glints[glints.length - 1];
+      glints.pop();
+      continue;
+    }
+    g.vy += 60 * dt;
+    g.x += g.vx * dt;
+    g.y += g.vy * dt;
+    const a = (g.life / g.span) * (0.55 + 0.45 * Math.sin(t * 22 + g.seed));
+    wctx.fillStyle = `rgba(${g.c}, ${0.22 * a})`;
+    wctx.beginPath();
+    wctx.arc(g.x, g.y, g.r * 3, 0, TAU);
+    wctx.fill();
+    wctx.fillStyle = `rgba(${g.c}, ${a})`;
+    wctx.beginPath();
+    wctx.arc(g.x, g.y, g.r, 0, TAU);
+    wctx.fill();
+  }
+  wctx.globalCompositeOperation = 'source-over';
 }
 
 // Lower the resolution step by step if the GPU cannot keep up.
@@ -1145,10 +1577,10 @@ function readGesture(res, now) {
   handTarget = (0.5 - lm[9].x) * 2.4;
   const pose = hands.length === 2 && isHeart(hands, vw, vh) ? { g: 'HEART', pinch: 1 } : handPose(res.worldLandmarks[main]);
   const g = pose.g;
-  // Closing fingers freeze the lit photo. If it changed just before, the pinch was aimed at
-  // the previous one, so that one comes back.
+  // Closing fingers stop the carousel with the lit photo centred. If it changed just before, the
+  // pinch was aimed at the previous one, so that one comes back.
   const closingNow = mode === 'EXPLODE' && hands.length === 1 && pose.pinch < 0.5;
-  if (closingNow && !closing && performance.now() - autoStepAt < REACTION_MS) selectPhoto(prevPhoto);
+  if (closingNow && !closing) selectPhoto(performance.now() - autoStepAt < REACTION_MS ? prevPhoto : selectedPhoto);
   closing = closingNow;
   hits = g && g === candidate ? hits + 1 : 1;
   candidate = g;
@@ -1226,6 +1658,7 @@ function unlock() {
   dateIn.blur();
   startMusic();
   setMode('TREE');
+  introAt = clock;
   hud.classList.add('on');
   refreshStatus();
   setInterval(refreshStatus, 400);
